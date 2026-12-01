@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-service
+  namespace: gregbob
+spec:
+  type: ClusterIP
+  selector:
+    app: demo
+  ports:
+    - name: demo-port
+      port: 80
+      protocol: TCP
