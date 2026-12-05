@@ -1,0 +1,60 @@
+---
+# nogon.gregbob.net: Nogon behind Pocket ID single sign-on.
+#
+# The wildcard is public, so SSO at the gateway is the only guard on this
+# hostname. Ship order: the ext-authz policy (nogon-auth) exists before the
+# route (nogon). Mirror of ai-system/radiance-dashboard: the policy
+# Kustomization waits, the route Kustomization depends on it. extAuth fails
+# closed (403 when oauth2-proxy is missing or down), but a route without its
+# policy is open.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app nogon-auth
+  namespace: flux-system
+spec:
+  dependsOn:
+    # The AgentgatewayPolicy CRD.
+    - name: agentgateway
+  targetNamespace: nogon
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./clusters/cluster0/kubernetes/apps/nogon/nogon/auth
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  wait: true
+  interval: 3m
+  retryInterval: 1m
+  timeout: 2m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app nogon
+  namespace: flux-system
+spec:
+  dependsOn:
+    # The SSO policy must be in place before the route is open.
+    - name: nogon-auth
+    # The sign-in service the policy calls.
+    - name: oauth2-proxy
+    # ClusterSecretStore (onepassword-connect) for the ExternalSecrets.
+    - name: secretstore
+    # The database (cnpg-nogon cluster + bootstrap secret).
+    - name: cnpg-databases
+  targetNamespace: nogon
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./clusters/cluster0/kubernetes/apps/nogon/nogon/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  wait: false
+  interval: 3m
+  retryInterval: 1m
+  timeout: 2m
