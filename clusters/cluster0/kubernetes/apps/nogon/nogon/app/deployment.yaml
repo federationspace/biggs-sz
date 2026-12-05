@@ -1,0 +1,181 @@
+---
+# Nogon (formerly hister): self-hosted personal search engine over the pages
+# you visit and the files you keep (ghcr.io/asciimoo/nogon, single-binary Go
+# server + terminal client; the web UI is served by the server).
+#
+# Image pin: v0.22.0, the latest stable release (2026-11-19, the release
+# that renamed hister to nogon; existing config and data are reused, no move
+# or reindex). Pinned by tag per this plan's decision; the v0.22.0 multi-arch
+# index digest is
+# sha256:d1b427c7f876e64e6212e000df60d33c2e418b60372582b56cfee719eafd4107
+# (verified against GHCR 2026-12-05; identical to the digest biggs.dog pins
+# on the legacy ghcr.io/asciimoo/hister image, i.e. the same artifact under
+# the renamed repository). Renovate's docker manager scans clusters/**.yaml
+# and will propose tag bumps.
+#
+# Config is env-first (docs: configuration#environment-variables):
+# NOGON__<SECTION>__<KEY> overrides; the legacy HISTER_ spelling is still
+# accepted and a nonempty NOGON_ value wins when both are present.
+#
+# The v0.22.0 image still bakes the legacy defaults: WorkingDir
+# /hister/data and env HISTER_DATA_DIR=/hister/data (verified from the image
+# config 2026-12-05). With a read-only root filesystem the app cannot write
+# there, so NOGON_DATA_DIR points at the emptyDir volume below.
+#
+# Storage: the index + stored previews live in the cnpg-nogon Postgres
+# cluster (cnpg-system). Nogon selects Postgres only when the
+# server.database value contains "=", a libpq key=value DSN (docs:
+# configuration#database-backends); a bare value would be a SQLite filename.
+# /nogon/data is emptyDir holding only runtime scratch (the config file the
+# web UI writes, sessions), so no durable data lives in the pod: replicas
+# are reschedulable anywhere and 2 replicas keep the service up across a
+# node or pod loss (no RWO ceph-block PVC). Web-Settings selections made in
+# the UI do not survive a pod recreation, by design.
+#
+# Auth: SSO at the gateway (AgentgatewayPolicy nogon-sso, extAuth to
+# auth/oauth2-proxy) is the access boundary on the public wildcard. The app
+# runs single-user: app.access_token gates the HTTP API and the MCP endpoint
+# (X-Access-Token or Authorization: Bearer *** docs: configuration),
+# and the token-protected web UI requires signing in with it. app.user_handling
+# stays unset: OAuth login would require it plus a configured provider
+# (docs), and with the gateway already doing sign-in an app-level OIDC client
+# would only double-authenticate.
+#
+# NOGON_PORT: the kubelet auto-injects the legacy Service env var NOGON_PORT
+# into every pod of this namespace for the Service named "nogon", valued
+# "tcp://<clusterIP>:4433" (Service env-var discovery). The app reads
+# NOGON_PORT as a plain port number, so with the address-shaped value it
+# would build an invalid listen address and crash-loop. Defining NOGON_PORT
+# explicitly suppresses the generated var (the spec value wins). Same bug
+# class as biggs.dog's HISTER_PORT, documented in the biggs.dog hister
+# deployment header.
+#
+# Sessions: the web UI signs session cookies with the data-dir .secret_key
+# file (the app mints a random one on first start if absent; biggs.dog
+# deployment comment). With 2 replicas on emptyDir each replica would mint
+# its own key and a cookie signed on one replica would fail on the other,
+# so a shared session-key (1Password item nogon-app-secrets) is mounted over
+# the file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nogon
+  namespace: nogon
+  labels:
+    app.kubernetes.io/name: nogon
+spec:
+  # Stateless (data in cnpg-nogon, /nogon/data is emptyDir scratch): any
+  # node can run a replica; 2 replicas keep the service up across a node or
+  # pod loss.
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nogon
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nogon
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # The image runs as the nonroot user, UID/GID 65532 (image config
+        # verified 2026-12-05). fsGroup matches so the emptyDir volumes stay
+        # group-writable.
+        fsGroup: 65532
+      automountServiceAccountToken: false
+      containers:
+        - name: nogon
+          image: ghcr.io/asciimoo/nogon:v0.22.0
+          imagePullPolicy: IfNotPresent
+          # ASSUMPTION: no upstream resource guidance; 100m/256Mi requests
+          # cover the search API, 500m/1Gi leaves headroom for bulk indexing
+          # spikes (biggs.dog hister values).
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+            seccomp:
+              type: RuntimeDefault
+          ports:
+            - name: http
+              containerPort: 4433
+          env:
+            # Listen on all interfaces (the image default is
+            # 127.0.0.1:4433); HTTP only, TLS terminates at the
+            # wildcard-gregbob-net gateway.
+            - name: NOGON__SERVER__ADDRESS
+              value: 0.0.0.0:4433
+            # See the header note on the Service env-var collision.
+            - name: NOGON_PORT
+              value: "4433"
+            # Required when listening on all interfaces (docs:
+            # server.base_url); must match the public hostname.
+            - name: NOGON__SERVER__BASE_URL
+              value: https://nogon.gregbob.net
+            # Explicit data dir: the v0.22.0 image bakes
+            # HISTER_DATA_DIR=/hister/data (WorkingDir /hister/data) and the
+            # root filesystem is read-only. NOGON_DATA_DIR overrides
+            # app.directory (docs).
+            - name: NOGON_DATA_DIR
+              value: /nogon/data
+            # Gates the HTTP API and the MCP endpoint (Bearer or
+            # X-Access-Token).
+            - name: NOGON__APP__ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nogon-app-secrets
+                  key: access-token
+            # External Postgres: the cnpg-nogon cluster (cnpg-system).
+            # key=value DSN; the password is alphanumeric (item generation
+            # rule) so no quoting is needed.
+            - name: NOGON__SERVER__DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: nogon-database-url
+                  key: dsn
+          readinessProbe:
+            tcpSocket:
+              port: 4433
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 4433
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nogon-data
+              mountPath: /nogon/data
+            - name: nogon-app-secrets
+              mountPath: /nogon/data/.secret_key
+              subPath: session-key
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        # Runtime scratch only (the config file the web UI writes, sessions).
+        # Durable data lives in cnpg-nogon; this volume is lost on pod
+        # restart by design.
+        - name: nogon-data
+          emptyDir: {}
+        - name: nogon-app-secrets
+          secret:
+            secretName: nogon-app-secrets
+            items:
+              # key+path are both required by the corev1 schema (the Flux
+              # server-side dry-run rejects the Deployment without path).
+              # subPath on the mount must match the item's path, not key.
+              - key: session-key
+                path: session-key

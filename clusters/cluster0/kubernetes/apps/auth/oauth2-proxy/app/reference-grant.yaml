@@ -15,6 +15,9 @@ spec:
     - group: agentgateway.dev
       kind: AgentgatewayPolicy
       namespace: media
+    - group: agentgateway.dev
+      kind: AgentgatewayPolicy
+      namespace: nogon
   to:
     - group: ""
       kind: Service

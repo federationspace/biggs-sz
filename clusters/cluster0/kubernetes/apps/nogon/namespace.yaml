@@ -1,0 +1,13 @@
+---
+# nogon: personal search engine over the pages you visit and the files you
+# keep (ghcr.io/asciimoo/nogon, formerly hister). Single-user app behind the
+# gateway SSO gate; the database lives in cnpg-system (cnpg-nogon) and is
+# removed separately.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nogon
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/warn: baseline

@@ -1,0 +1,46 @@
+---
+# DSN for Nogon's external Postgres (the cnpg-nogon CNPG cluster, database
+# "nogon"). 1Password item nogon-user-password (username + password, the CNPG
+# bootstrap credential) is templated into a libpq key=value DSN for
+# NOGON__SERVER__DATABASE.
+#
+# The key=value form (not a bare postgres:// URL) is what Nogon expects: it
+# selects Postgres only when the database value contains "=", otherwise the
+# value is treated as a SQLite filename (docs:
+# configuration#database-backends).
+#
+# The password must be alphanumeric: libpq key=value DSNs do not quote
+# values, so anything else breaks parsing.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: nogon-database-url
+  namespace: nogon
+  labels:
+    app.kubernetes.io/name: nogon
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: nogon-database-url
+    creationPolicy: Owner
+  template:
+    engineVersion: v2
+    data:
+      dsn: >-
+        host=cnpg-nogon-rw.cnpg-system.svc.cluster.local
+        port=5432
+        user={{ .username }}
+        password={{ .password }}
+        dbname=nogon
+  data:
+    - secretKey: username
+      remoteRef:
+        key: nogon-user-password
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: nogon-user-password
+        property: password
