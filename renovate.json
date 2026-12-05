@@ -155,7 +155,7 @@
       "automerge": false
     },
     {
-      "description": "Plex is excluded from Renovate: Plex publishes preview (transcoder) builds as ordinary version tags on the stable train and later deletes them (1.43.7.11114-4b588ea35, Nov 2026; its deletion took the plex pod down). No tag marker distinguishes preview from stable, so Renovate cannot be constrained to the stable train; upgrades stay manual/opt-in",
+      "description": "Plex is excluded from Renovate: Plex publishes preview (transcoder) builds as ordinary version tags on the stable train and later deletes them (1.43.7.11114-4b588ea35, Nov 2026; its deletion took the plex pod down), and the withdrawal is not limited to previews; the earlier 1.43.6.11085-d1e52e169 pin is gone from Docker Hub too. No tag marker distinguishes preview from stable, so Renovate cannot be constrained to the stable train; upgrades stay manual/opt-in, and every bump must first confirm the new tag still resolves",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["plexinc/pms-docker"],
       "enabled": false
