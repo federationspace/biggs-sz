@@ -32,14 +32,19 @@
 # node or pod loss (no RWO ceph-block PVC). Web-Settings selections made in
 # the UI do not survive a pod recreation, by design.
 #
-# Auth: SSO at the gateway (AgentgatewayPolicy nogon-sso, extAuth to
-# auth/oauth2-proxy) is the access boundary on the public wildcard. The app
-# runs single-user: app.access_token gates the HTTP API and the MCP endpoint
-# (X-Access-Token or Authorization: Bearer *** docs: configuration),
-# and the token-protected web UI requires signing in with it. app.user_handling
-# stays unset: OAuth login would require it plus a configured provider
-# (docs), and with the gateway already doing sign-in an app-level OIDC client
-# would only double-authenticate.
+# Auth: two layers. Gateway SSO (AgentgatewayPolicy nogon-sso, extAuth to
+# auth/oauth2-proxy) is the access boundary on the public wildcard. In-app,
+# Pocket ID OIDC sign-in (nogon's generic "oidc" provider, the biggs.dog
+# parity adopted 2026-12-05): app.user_handling=true makes the auth page
+# show an SSO button alongside the token form, so browser users sign in
+# with Pocket ID instead of pasting the token. The app dials the public
+# FQDN https://id.gregbob.net for discovery + token + userinfo; the
+# confidential client (redirect URI exactly
+# https://nogon.gregbob.net/api/oauth/callback?provider=oidc, the exact
+# redirect_uri nogon sends) and the session-signing key live in the
+# nogon-app-secrets item. The app access token still gates the HTTP API
+# and the MCP endpoint (X-Access-Token or Authorization: Bearer ***
+# and the token form stays as fallback sign-in (oauth_only unset).
 #
 # NOGON_PORT: the kubelet auto-injects the legacy Service env var NOGON_PORT
 # into every pod of this namespace for the Service named "nogon", valued
@@ -129,12 +134,33 @@ spec:
             - name: NOGON_DATA_DIR
               value: /nogon/data
             # Gates the HTTP API and the MCP endpoint (Bearer or
-            # X-Access-Token).
+            # X-Access-Token); also the fallback sign-in on the auth page.
             - name: NOGON__APP__ACCESS_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: nogon-app-secrets
                   key: access-token
+            # In-app Pocket ID OIDC sign-in (biggs.dog parity): with user
+            # handling on, the auth page (authMode user) shows the SSO
+            # button; upstream 403s "user handling is disabled" on every
+            # OAuth handler without it. The access token above keeps
+            # gating the API and /mcp paths.
+            - name: NOGON__APP__USER_HANDLING
+              value: "true"
+            - name: NOGON__SERVER__OAUTH__OIDC__CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: nogon-app-secrets
+                  key: client-id
+            - name: NOGON__SERVER__OAUTH__OIDC__CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nogon-app-secrets
+                  key: client-secret
+            # The app dials the public FQDN for discovery
+            # (/.well-known/openid-configuration) + token + userinfo.
+            - name: NOGON__SERVER__OAUTH__OIDC__CONFIGURATION_URL
+              value: https://id.gregbob.net/.well-known/openid-configuration
             # External Postgres: the cnpg-nogon cluster (cnpg-system).
             # key=value DSN; the password is alphanumeric (item generation
             # rule) so no quoting is needed.
