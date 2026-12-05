@@ -82,14 +82,12 @@ spec:
             #       key: CONDUWUIT_EMERGENCY_PASSWORD
             - name: CONTINUWUITY_ALLOW_FEDERATION
               value: "true"
-            - name: CONTINUWUITY_ALLOW_CHECK_FOR_UPDATES
+            - name: CONTINUWUITY_ALLOW_ANNOUNCEMENTS_CHECK
               value: "false"
             - name: CONTINUWUITY_ADDRESS
               value: "0.0.0.0"
             - name: CONTINUWUITY_NEW_USER_DISPLAYNAME_SUFFIX
               value: ""
-            - name: ALLOW_LEGACY_MEDIA
-              value: "true"
             # MatrixRTC / LiveKit - tells clients where to find the SFU backend.
             # The self-hosted LiveKit SFU + lk-jwt-service run in the livekit
             # namespace (apps/livekit); the route livekit.gregbob.net fronts the
