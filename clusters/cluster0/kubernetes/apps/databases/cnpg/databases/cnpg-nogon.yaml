@@ -1,0 +1,48 @@
+# Nogon's Postgres (the cnpg-databases Kustomization builds this directory;
+# there is no kustomization.yaml here). Mirrors cnpg-pocket-id.yaml: 3
+# instances, REQUIRED pod anti-affinity (local-path welds an instance to the
+# node it first lands on), local-path 5Gi, the standard postgresql:18.1
+# operand, Barman Cloud WAL archiving to the shared offsite ObjectStore
+# (B2).
+#
+# No pgvector extension: semantic search (NOGON__SEMANTIC_SEARCH__*) is out
+# of scope for phase 1 (biggs-sz has no embeddings endpoint; Radiance serves
+# the chat model only). If it is enabled later, switch the operand to the
+# catalog major-18 standard-trixie image (bundles pgvector 0.8.2, see
+# ../catalog/postgresql-minimal-trixie-catalog.yaml) and add the extension,
+# plus the embedding env vars (docs cap PostgreSQL vectors at 2000 dims).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: cnpg-nogon
+  namespace: cnpg-system
+spec:
+  instances: 3
+  # Required (not CNPG's default `preferred`): with local-path an instance
+  # is welded to the node it first lands on; a new cluster starts compliant.
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+  bootstrap:
+    initdb:
+      database: nogon
+      owner: nogon
+      dataChecksums: true
+      secret:
+        name: nogon-user-password
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.1
+  resources:
+    requests:
+      memory: 500Mi
+      cpu: 100m
+    limits:
+      memory: 500Mi
+  storage:
+    size: 5Gi
+    storageClass: local-path
+  # Barman Cloud plugin: WAL archiving to the offsite ObjectStore (B2).
+  plugins:
+  - name: barman-cloud.cloudnative-pg.io
+    isWALArchiver: true
+    parameters:
+      barmanObjectName: offsite
