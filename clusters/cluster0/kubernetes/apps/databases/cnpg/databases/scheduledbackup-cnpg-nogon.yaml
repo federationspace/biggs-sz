@@ -1,0 +1,18 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: cnpg-nogon-daily
+  namespace: cnpg-system
+spec:
+  # 04:30 UTC: the next open 10-minute slot after the existing stagger
+  # (03:00 renovate, 03:10 pocket-id, 03:20 gitea, 03:30 pinepods,
+  # 03:30 kritika, 03:40 romm, 03:50 rreading-glasses, 04:00 silo,
+  # 04:10 homarr, 04:20 kagent).
+  schedule: "0 30 4 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: cnpg-nogon
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
