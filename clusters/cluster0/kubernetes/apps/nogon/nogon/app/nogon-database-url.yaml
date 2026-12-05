@@ -26,15 +26,15 @@ spec:
   target:
     name: nogon-database-url
     creationPolicy: Owner
-  template:
-    engineVersion: v2
-    data:
-      dsn: >-
-        host=cnpg-nogon-rw.cnpg-system.svc.cluster.local
-        port=5432
-        user={{ .username }}
-        password={{ .password }}
-        dbname=nogon
+    template:
+      engineVersion: v2
+      data:
+        dsn: >-
+          host=cnpg-nogon-rw.cnpg-system.svc.cluster.local
+          port=5432
+          user={{ .username }}
+          password={{ .password }}
+          dbname=nogon
   data:
     - secretKey: username
       remoteRef:
