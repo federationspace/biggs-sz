@@ -1,12 +1,32 @@
 ---
 # kubectl access for the hermes agent pod. The gateway container runs
 # as the hermes user with no cluster credentials of its own; this
-# ServiceAccount plus ClusterRole pair gives it cluster-wide read plus
-# the debug subresources (pods/log, pods/exec, pods/port-forward).
-# Scope decided 2026-11-14: read + debug, NO write verbs. Every
-# persistent change still goes through a GitOps PR in this repo; the
-# in-pod kubectl is for inspection and debugging (including the repo's
-# own runbook flows, e.g. the pocket-id one-time-access-token exec).
+# ServiceAccount plus RBAC give it cluster-wide read, the debug
+# subresources, and a small set of bounded write verbs (see the two
+# layers below). Every *persistent* change still goes through a GitOps
+# PR in this repo; the in-pod kubectl is for inspection, debugging and
+# bounded recovery levers (e.g. the repo's own runbook flows).
+#
+# Scope history:
+#   2026-11-14: read + debug, NO write verbs.
+#   2026-12-10: bounded write verbs added (layer 1 + layer 2 below),
+#     driven by the cnpg-stuck-failover round where an exec-kill
+#     restart, an ExternalSecret resync wait, and a user-only CNPG
+#     unstick were the only available levers.
+#
+# LAYER 1 (ClusterRole, cluster-wide): patch on apps workloads and
+# ExternalSecrets. Flux treats these as transient: the durable change is
+# the GitOps PR, the patch is only the lever to converge a running
+# object (restart-on-config-change, force an ES resync). No create or
+# delete, so the agent cannot add or remove workloads.
+#
+# LAYER 2 (Role, cnpg-system only): delete pods + PVCs, patch CNPG
+# clusters. This is the unstick path from the 2026-12-07 DiskPressure
+# event (a wedged instance pod + its PVC, and the cluster spec). Scoped
+# to cnpg-system so no other namespace gains delete.
+#
+# Explicitly NOT granted anywhere: secret writes, workload create or
+# delete, and deletes outside cnpg-system.
 #
 # PSA note: the hermes namespace enforces baseline, which already
 # accepts this pod's root-booting s6 layout (see namespace.yaml), and
@@ -39,6 +59,16 @@ rules:
   - apiGroups: [""]
     resources: ["pods/log", "pods/exec", "pods/portforward"]
     verbs: ["get", "create"]
+  # LAYER 1 (2026-12-10): bounded write verbs, cluster-wide. get is
+  # already covered by the read rule above; patch is the new lever.
+  # Flux reconciles patches back to GitOps state, so a patch is a
+  # transient nudge, not a persistent change. No create/delete.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["externalsecrets.external-secrets.io"]
+    resources: ["externalsecrets"]
+    verbs: ["get", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -53,4 +83,40 @@ subjects:
 roleRef:
   kind: ClusterRole
   name: hermes-ops
+  apiGroup: rbac.authorization.k8s.io
+---
+# LAYER 2 (2026-12-10): the CNPG unstick path, scoped to cnpg-system.
+# Delete a wedged instance pod + its PVC, and patch the cluster spec.
+# get is repeated here so the role stands on its own (it is also
+# covered cluster-wide by the read rule above). No other namespace
+# gains delete from this role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hermes-cnpg
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: hermes
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "persistentvolumeclaims"]
+    verbs: ["get", "delete"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hermes-cnpg
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: hermes
+subjects:
+  - kind: ServiceAccount
+    name: hermes
+    namespace: hermes
+roleRef:
+  kind: Role
+  name: hermes-cnpg
   apiGroup: rbac.authorization.k8s.io
