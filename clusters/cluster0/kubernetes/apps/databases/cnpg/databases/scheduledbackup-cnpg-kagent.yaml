@@ -14,4 +14,4 @@ spec:
     name: cnpg-kagent
   method: plugin
   pluginConfiguration:
-    name: barman-cloud.cloudnativepg.io
+    name: barman-cloud.cloudnative-pg.io
