@@ -12,4 +12,4 @@ spec:
     name: cnpg-kritika
   method: plugin
   pluginConfiguration:
-    name: barman-cloud.cloudnativepg.io
+    name: barman-cloud.cloudnative-pg.io
