@@ -5,4 +5,4 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  url: https://homarr-labs.github.io/charts/
+  url: https://raw.githubusercontent.com/homarr-labs/charts/helm-index/index.yaml
