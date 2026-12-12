@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: receiver
-          image: docker.io/metio/matrix-alertmanager-receiver:2026.12.3@sha256:1a60b8dbd382e3b4efaa1e973c158582fc1ad626997596925e15c7993544ee8a
+          image: docker.io/metio/matrix-alertmanager-receiver:2026.12.9@sha256:43415ae627964a35d221dd167ff712c00baf90281912c04d25d5c5204dc2ca92
           imagePullPolicy: IfNotPresent
           args:
             - --config-path
