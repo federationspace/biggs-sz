@@ -35,8 +35,8 @@ data:
       load-timeout: 600s
     models:
       ${RADIANCE_SERVED_NAME}:
-        # Fetched at sha256 9388f4c0d1a050b1254f5a9c0e47b7fbf753248792a29b5072f9698957badfcc
-        # (the HF LFS oid), 30876340224 bytes, onto the PVC before this PR
+        # Fetched at sha256 0d1e5635e201971665c6e304e85fe039d8a2bbbe8d857a19f70318e9b0428494
+        # (the HF LFS oid), 58201735168 bytes, onto the PVC before this PR
         # merges.
         model: ${RADIANCE_MODEL}
         tp: ${RADIANCE_TP}
@@ -44,3 +44,13 @@ data:
         max-model-len: ${RADIANCE_MAX_MODEL_LEN}
         max-num-batched-tokens: ${RADIANCE_MAX_NUM_BATCHED_TOKENS}
         kv-cache-dtype: ${RADIANCE_KV_CACHE_DTYPE}
+        # Qwen4-35B-A3B specifics, literals (not substitute variables):
+        # checkpoint-slots: the auto count pins far more host memory on this
+        # model (at 1M/seqs 16, ~192 slots / ~11.8 GiB; at 200k/seqs 32, the
+        # documented 320 / 19.8 GiB) and KFD evictions stall decode; 32 is
+        # the documented better default (1.97 GiB pinned).
+        checkpoint-slots: 32
+        # ngram-placement: keep the 19.07 GiB PLE n-gram table off the cards,
+        # streamed from the PVC (disk); ram would copy it into pinned host
+        # memory and fight the 24 Gi pod limit.
+        ngram-placement: disk
