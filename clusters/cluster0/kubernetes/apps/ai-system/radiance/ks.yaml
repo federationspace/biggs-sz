@@ -40,15 +40,21 @@ spec:
       # are still quoted as CR strings, because this is a
       # map-of-strings field.
       #
-      # Current: Qwen3.8-27B IQ8R (rotated int8) + DFlash2 drafter, vision
-      # (29 GiB). It is the 2.x successor of the FP8 container: 2.x serves
-      # int8 and bf16 weights only and refuses an FP8 container at startup,
-      # and fp8 KV cache is refused by this model (kv-cache-dtype i8). The
-      # values are the engine's deploy/compose/tp2.radiance.yaml entry for
-      # this exact rig (2x R9700); gpu-headroom 96 and batched 2048 are the
-      # engine defaults the 1.x args pinned. i8 tokens cost more memory than
-      # the old cache, so the startup log's kv: line must back 100% of
-      # max-num-seqs at max-model-len or one of the two comes down.
+      # Current: Qwen4-35B-A3B IQ8R (rotated int8) + DFlash2 drafter, vision,
+      # MTP (54.19 GiB container: 19.07 GiB PLE n-gram table streamed from
+      # the PVC via ngram-placement disk + 35.12 GiB resident on the cards).
+      # tp 2 and max-num-seqs 16 are the artifact README's 2x R9700 serve
+      # block values. max-model-len 1048576 is the model's native context
+      # (config.json max_position_embeddings; the vendor's iqr-v4 README
+      # serves this family at 1M): at 1M the pool backs ~16% of the
+      # 16 x 1048576 worst case (~2.7 full-length sessions), so the
+      # overcommit is paged (RAD_E_FULL preempts, it does not fail); the
+      # engine's hard bring-up requirement is one max-length sequence, and
+      # that fits with ~2.4x per-card headroom. checkpoint-slots 32 and
+      # ngram-placement disk are Qwen4-specific literals in configmap.yaml:
+      # auto slots would pin ~11.8 GiB host RAM at 1M/seqs 16 (KFD eviction
+      # stall risk per the engine docs), and disk keeps the 19.07 GiB table
+      # off the cards.
       #
       # RADIANCE_MODEL is the .rad path on the PVC, not the repo id: the file
       # is pre-fetched onto radiance-models before the image bump merges
@@ -59,11 +65,11 @@ spec:
       # Every ${RADIANCE_*} variable used in the app manifests must appear
       # here AND in the Deployment's radiance.biggs.sz/config annotation, or
       # a change to it will not roll the Deployment.
-      RADIANCE_MODEL: "/models/StillDeadcode/qwen3.8-27b-iq8r-dflash/qwen3.8-27b-iq8r-dflash.rad"
+      RADIANCE_MODEL: "/models/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/qwen4-35b-a3b-iq8r-df2.rad"
       RADIANCE_SERVED_NAME: "local"
       RADIANCE_TP: "2"
-      RADIANCE_MAX_NUM_SEQS: "32"
-      RADIANCE_MAX_MODEL_LEN: "200000"
+      RADIANCE_MAX_NUM_SEQS: "16"
+      RADIANCE_MAX_MODEL_LEN: "1048576"
       RADIANCE_KV_CACHE_DTYPE: "i8"
       RADIANCE_GPU_HEADROOM_MIB: "96"
       RADIANCE_MAX_NUM_BATCHED_TOKENS: "2048"
