@@ -65,6 +65,11 @@ spec:
               value: "2"
             - name: WEB_SERVER_CONCURRENCY
               value: "3"
+            # romm 5.5.0 (#5844) stopped forcing the hourly snapshot policy on
+            # the embedded valkey; unset now means valkey's own 60s/300s
+            # cadence. Pin the pre-5.5 hourly policy for the 5.5.2 bump.
+            - name: REDIS_SAVE_POLICY
+              value: "3600 1"
             - name: OIDC_ENABLED
               value: "true"
             - name: OIDC_PROVIDER
