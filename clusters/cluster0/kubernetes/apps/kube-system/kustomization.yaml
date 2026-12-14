@@ -10,3 +10,4 @@ resources:
   - ./cilium/ks.yaml
   - ./amd-gpu-device-plugin/ks.yaml
   - ./generic-device-plugin/ks.yaml
+  - ./coredns-custom/ks.yaml
