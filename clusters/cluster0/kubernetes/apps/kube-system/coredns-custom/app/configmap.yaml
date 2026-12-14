@@ -1,0 +1,39 @@
+---
+# k3s reads the ConfigMap `coredns-custom` in kube-system and mounts it into the
+# coredns pods at /etc/coredns/custom (the deployment already carries the
+# optional volume); the generated Corefile imports /etc/coredns/custom/*.server
+# as additional server blocks. See
+# https://docs.k3s.io/advanced#coredns-custom-configuration-imports
+#
+# Why: gregbob.net is split-horizon. In-cluster clients used to resolve it via
+# the control-00 node resolver, which races two DNS servers: lan-dns
+# (192.168.2.8), which answers llm.gregbob.net 192.168.2.9 through k8s-gateway,
+# and NextDNS (45.90.28.159), which answers the public Cloudflare wildcard
+# (*.gregbob.net). The answers flapped between the direct VIP and a Cloudflare
+# hairpin, which breaks large requests (503 request was too large) and adds
+# latency. This zone block forwards gregbob.net straight to k8s-gateway's
+# ClusterIP, the same shape biggs.dog uses for biggs.dog in cluster1, so pods
+# never reach the node resolver for the internal zone. k8s-gateway answers
+# cluster-owned names (llm.gregbob.net -> 192.168.2.9) and falls unknown
+# gregbob.net names through to NextDNS, so public names keep working.
+#
+# 10.43.126.229 is the live ClusterIP of kube-system/k8s-gateway. ClusterIP is
+# immutable but changes if that Service is ever recreated; update this value
+# in the same change (same caveat as network/lan-dns).
+#
+# After this ConfigMap converges, restart the coredns deployment once so the
+# pods pick up the new server block deterministically:
+#   kubectl -n kube-system rollout restart deployment coredns
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  gregbob-net.server: |
+    gregbob.net:53 {
+        errors
+        cache 30
+        forward . 10.43.126.229
+        reload
+    }
