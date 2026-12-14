@@ -1,0 +1,35 @@
+# Raise the agentgateway request-body buffer for the gregbob.net wildcard gateway.
+#
+# Why: this agentgateway build's default maxBufferSize is 2 MiB (2097152) with NO
+# larger LLM carve-out (the CRD description says "defaults to 2mb"; newer agentgateway
+# releases give LLM-backend requests 32 MiB by default, this one predates that). Any
+# request body over ~2 MiB is rejected with HTTP 503 "processing failed: request was
+# too large" before it ever reaches radiance. That is what killed the long session and
+# (with the now-removed paid fallback) burned the subscription.
+#
+# Value: 33554432 = 32 MiB. A full 1M-token context serializes to roughly 4-6 MiB of
+# JSON (messages + 19 tool schemas + system prompt), so 32 MiB leaves ample headroom
+# and matches agentgateway's documented LLM default. int32-safe.
+#
+# Scope: frontend policies can ONLY target a Gateway (per the CRD), so this applies to
+# every route on wildcard-gregbob-net, not just /v1/chat/completions. That is fine for
+# first-party services; it does raise the per-request memory ceiling cluster-wide.
+#
+# Placement: keep this with the other Gateway-targeting policy (set-forwarded-proto) in
+# the "agentgateway" Flux Kustomization source so it survives reconciliation. It lives in
+# the network namespace because that is where the Gateway object lives.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: wildcard-gregbob-net-large-buffer
+  namespace: network
+  labels:
+    app.kubernetes.io/name: agentgateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: wildcard-gregbob-net
+  frontend:
+    http:
+      maxBufferSize: 33554432   # bytes (32 MiB); default is 2097152 (2 MiB)
