@@ -22,7 +22,13 @@ spec:
       # Path suffix -> handler (biggs.dog's vllm backend map). /v1/models and
       # everything else (Responses, Anthropic Messages, embeddings, ...) pass
       # through to Radiance, which serves them natively.
+      # /v1/chat/completions is Passthrough as well: the 0.11.2 data plane
+      # hard-caps LLM-parsed request bodies at 2 MiB (llm/mod.rs
+      # read_body_and_default_model) and 503s long-context sessions before
+      # radiance sees them; Passthrough skips the parse (cost: gen_ai.usage.*
+      # access-log fields). Revisit on a data plane with the config-driven
+      # buffer limit (1.8.x and later).
       routes:
-        "/v1/chat/completions": "Completions"
+        "/v1/chat/completions": "Passthrough"
         "/v1/models": "Passthrough"
         "*": "Passthrough"
