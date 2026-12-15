@@ -149,9 +149,11 @@ spec:
               value: "true"
             # Web fallback engine for the Search the web action (toolbar
             # Web button, the !!query bang, and the no-results redirect):
-            # app.search_url. {query} appears exactly once, public http or
-            # https only, validated at startup. The built-in default was
-            # Google; switch to Bing by user decision 2026-12-15.
+            # app.search_url. Keep {query} exactly once and keep the URL a
+            # public http(s) one: values set from the environment are not
+            # checked at startup (the settings-UI URL checks only run on
+            # web-set values). The built-in default was Google; switch to
+            # Bing by user decision 2026-12-15.
             - name: NOGON__APP__SEARCH_URL
               value: "https://www.bing.com/search?q={query}"
             - name: NOGON__SERVER__OAUTH__OIDC__CLIENT_ID
