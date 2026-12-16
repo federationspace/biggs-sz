@@ -1,0 +1,19 @@
+---
+# Nogon index + blob store: the Bleve search index (index.db and the
+# per-language indexes) and the HTML/favicon content-addressed store
+# (data/) under NOGON_DATA_DIR. These are local files, not Postgres (the
+# SQL state is in cnpg-nogon), so the index dies with the pod unless it
+# lives here. ceph-block, so the pod is not tied to one worker; RWO, so
+# the deployment runs one replica with strategy Recreate.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nogon-data
+  namespace: nogon
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 10Gi
