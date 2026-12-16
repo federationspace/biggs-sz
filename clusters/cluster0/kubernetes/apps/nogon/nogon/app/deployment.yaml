@@ -81,6 +81,11 @@ spec:
   replicas: 1
   strategy:
     type: Recreate
+    # The API forbids a rollingUpdate block alongside type Recreate, and
+    # the live object carries the apiserver-default block; null deletes it
+    # under both apply semantics (this line fixes the Flux server-side
+    # dry-run rejection of PR #470).
+    rollingUpdate: null
   selector:
     matchLabels:
       app.kubernetes.io/name: nogon
