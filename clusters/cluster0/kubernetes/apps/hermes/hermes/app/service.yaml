@@ -18,11 +18,11 @@ spec:
       port: 8642
       targetPort: api
       protocol: TCP
-    # Web dashboard -- backend for httproute.yaml (hermes.gregbob.net).
-    # targetPort matches the deployment's http-dashboard container port
-    # (biggs.dog pattern; the old `dashboard` port name was dropped in the
-    # catalog-harness2 port).
+    # Gateway Webapp -- backend for httproute.yaml (hermes.gregbob.net).
+    # The gateway process serves the Webapp here, not the legacy dashboard
+    # (that s6 slot is retired). targetPort matches the deployment's
+    # http-webapp container port (biggs.dog pattern).
     - name: dashboard
       port: 9119
-      targetPort: http-dashboard
+      targetPort: http-webapp
       protocol: TCP
