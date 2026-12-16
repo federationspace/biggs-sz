@@ -1,7 +1,10 @@
 # Hermes gateway (biggs.dog pattern, ported 2026-11-14). The image's
 # entrypoint-dispatch.sh runs the s6 supervision tree that supervises
-# `gateway run` + the dashboard (HERMES_DASHBOARD=1) -- NO command override;
-# overriding it breaks s6. HERMES_HOME=/opt/data is baked into the image.
+# `gateway run` -- NO command override; overriding it breaks s6. The
+# gateway process serves the Webapp on :9119 (webapp.* in config.yaml on
+# the PVC); the legacy `hermes dashboard` s6 slot is retired -- upstream
+# deprecated it and the Webapp replaces it. HERMES_HOME=/opt/data is
+# baked into the image.
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -104,16 +107,17 @@ spec:
           # config.yaml after convergence to keep the cap.
           image: docker.io/nousresearch/hermes-agent:v1.0.0@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8
           env:
-            # Dashboard on, bound 0.0.0.0 by image default; public URL pinned
-            # so the OIDC redirect URI = https://hermes.gregbob.net/auth/callback.
-            - name: HERMES_DASHBOARD
-              value: "1"
-            - name: HERMES_DASHBOARD_PUBLIC_URL
-              value: "https://hermes.gregbob.net"
+            # No dashboard env anymore: the gateway process serves the
+            # Webapp on :9119 and the legacy dashboard s6 slot is retired.
+            # The Webapp sign-in gate keeps the same Pocket ID OIDC provider
+            # and the same redirect URI
+            # https://hermes.gregbob.net/auth/callback.
             # PocketID at id.gregbob.net (cluster0 equivalent of biggs.dog's
             # id.biggs.dog). Confidential client: id + secret come from the
-            # hermes-gateway secret (envFrom); the self-hosted OIDC provider
-            # layers the secret on top of PKCE.
+            # hermes-gateway secret (envFrom); together with this issuer they
+            # feed the Webapp's self-hosted OIDC sign-in gate
+            # (dashboard.oauth.self_hosted.*), and the provider layers the
+            # secret on top of PKCE.
             - name: HERMES_DASHBOARD_OIDC_ISSUER
               value: "https://id.gregbob.net"
             # Matrix E2EE policy (a string, not a secret -- so plain env, not the
@@ -132,10 +136,10 @@ spec:
             - secretRef:
                 name: hermes-gateway
           ports:
-            - name: http-dashboard
+            - name: http-webapp
               containerPort: 9119
               protocol: TCP
-          # startupProbe: s6 starts the dashboard service only after
+          # startupProbe: the gateway's Webapp listener comes up only after
           # /etc/cont-init.d finishes, and the v1.0.0 boot tree can hold there
           # for minutes on the first start (config-schema migration, dependency
           # generation refresh, default-plugin install pass bounded at 300 s:
@@ -146,7 +150,7 @@ spec:
           # this pod's 53->57 first boot may run longer).
           startupProbe:
             tcpSocket:
-              port: http-dashboard
+              port: http-webapp
             periodSeconds: 10
             failureThreshold: 45
           # tcpSocket probes: every /api/ route is session-token gated, so an
@@ -154,12 +158,12 @@ spec:
           # the process dies, liveness only catches a wedged listener.
           readinessProbe:
             tcpSocket:
-              port: http-dashboard
+              port: http-webapp
             initialDelaySeconds: 20
             periodSeconds: 10
           livenessProbe:
             tcpSocket:
-              port: http-dashboard
+              port: http-webapp
             initialDelaySeconds: 60
             periodSeconds: 30
             failureThreshold: 5
