@@ -131,9 +131,10 @@ kubernetes/apps/<ns>/<app>/
   `gpu.intel.com/i915`) and `continuwuity` pins to `worker-01`.
 - **Hermes**: `hermes/hermes` is the personal Hermes agent (migrated
   laptop HERMES_HOME on the `hermes-data` PVC), Matrix-enabled, dashboard at
-  `hermes.gregbob.net` behind Pocket ID OIDC. Image: the `catalog-harness2`
-  build of shrinedogg/hermes-agent with the harness2 plugin vendored (same
-  image as `hermes.biggs.dog`).
+  `hermes.gregbob.net` behind Pocket ID OIDC. Image: upstream `nousresearch/hermes-agent` v1.0.0, tag+digest
+  pinned (switched 2026-12 following biggs.dog cluster1's 3a9c3e1c); the
+  harness2 plugin loads from the `hermes-data` PVC install
+  (`$HERMES_HOME/plugins/harness2`), the image no longer seeds it.
   - **kubectl in the pod**: the `install-kubectl` init container copies
     kubectl v1.34.2 (cluster0 runs v1.34.3; no 1.34.3 tag upstream) into
     `/opt/data/.local/bin` on the PVC (already on the gateway PATH), and
