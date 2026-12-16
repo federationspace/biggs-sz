@@ -4,7 +4,7 @@
 # (data/) under NOGON_DATA_DIR. These are local files, not Postgres (the
 # SQL state is in cnpg-nogon), so the index dies with the pod unless it
 # lives here. ceph-block, so the pod is not tied to one worker; RWO, so
-# the deployment runs one replica with strategy Recreate.
+# the deployment runs one replica with a single-attacher rollout.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -80,12 +80,18 @@ spec:
   # avoids the RWO attach deadlock RollingUpdate would cause here.
   replicas: 1
   strategy:
-    type: Recreate
-    # The API forbids a rollingUpdate block alongside type Recreate, and
-    # the live object carries the apiserver-default block; null deletes it
-    # under both apply semantics (this line fixes the Flux server-side
-    # dry-run rejection of PR #470).
-    rollingUpdate: null
+    # Rolling with surge 0 and maxUnavailable 1 is rollout-order
+    # equivalent to Recreate for one replica: the replacement pod cannot
+    # start before the old one terminates (surge 0), so the RWO PVC is
+    # released first, and the old pod is allowed to terminate first
+    # (maxUnavailable 1). A literal type Recreate is rejected by the API
+    # because the live object carries an apiserver-default rollingUpdate
+    # block that cannot be removed through Flux (null does not survive
+    # the typed round-trip; PR #471 proved it).
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: nogon
