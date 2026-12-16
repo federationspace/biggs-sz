@@ -22,15 +22,21 @@
 # config 2026-12-05). With a read-only root filesystem the app cannot write
 # there, so NOGON_DATA_DIR points at the emptyDir volume below.
 #
-# Storage: the index + stored previews live in the cnpg-nogon Postgres
-# cluster (cnpg-system). Nogon selects Postgres only when the
-# server.database value contains "=", a libpq key=value DSN (docs:
-# configuration#database-backends); a bare value would be a SQLite filename.
-# /nogon/data is emptyDir holding only runtime scratch (the config file the
-# web UI writes, sessions), so no durable data lives in the pod: replicas
-# are reschedulable anywhere and 2 replicas keep the service up across a
-# node or pod loss (no RWO ceph-block PVC). Web-Settings selections made in
-# the UI do not survive a pod recreation, by design.
+# Storage: SQL state (users, web sessions, saved search queries, the
+# resumable crawl queue, and semantic vectors when enabled) lives in the
+# cnpg-nogon Postgres cluster (cnpg-system); Nogon selects Postgres when
+# the server.database value contains "=", a libpq key=value DSN (docs:
+# configuration#database-backends). The searchable index itself (Bleve
+# index.db + per-language indexes) and the HTML/favicon blob store (data/)
+# are LOCAL files under NOGON_DATA_DIR and are not in Postgres (upstream
+# v0.22.0 data-lifecycle docs: "The Bleve search indexes and HTML and
+# favicon data remain under app.directory"), so they live on the nogon-data
+# PVC (ceph-block, RWO) instead. One replica is the only safe shape for a
+# local-index app: with emptyDir replicas each pod held a private index
+# (results depended on which pod answered) and every pod recreation wiped
+# the index (confirmed 2026-12-15, the PR #468 rollout). RWO + one replica
+# requires strategy Recreate: RollingUpdate starts the replacement pod
+# before the old one releases the volume and deadlocks the attach.
 #
 # Auth: two layers. Gateway SSO (AgentgatewayPolicy nogon-sso, extAuth to
 # auth/oauth2-proxy) is the access boundary on the public wildcard. In-app,
@@ -69,10 +75,12 @@ metadata:
   labels:
     app.kubernetes.io/name: nogon
 spec:
-  # Stateless (data in cnpg-nogon, /nogon/data is emptyDir scratch): any
-  # node can run a replica; 2 replicas keep the service up across a node or
-  # pod loss.
-  replicas: 2
+  # One replica: the index (Bleve files + HTML/favicon blobs) is local to
+  # the pod and the RWO ceph-block PVC allows a single attacher. Recreate
+  # avoids the RWO attach deadlock RollingUpdate would cause here.
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: nogon
@@ -200,11 +208,11 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
-        # Runtime scratch only (the config file the web UI writes, sessions).
-        # Durable data lives in cnpg-nogon; this volume is lost on pod
-        # restart by design.
+        # Durable index + blob store (see the header Storage note). The
+        # RWO ceph-block PVC is the single attacher for the one replica.
         - name: nogon-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: nogon-data
         - name: nogon-app-secrets
           secret:
             secretName: nogon-app-secrets
