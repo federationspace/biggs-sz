@@ -1,0 +1,56 @@
+---
+# "Home Unalone" - the ~5-minute low-bandwidth animated short (a Home Alone
+# ground-stop parody). A single self-contained index.html (11 graphite panels
+# as inline WebP + the player) baked into an nginx-unprivileged image by the
+# art/homeunalone Gitea Actions build. Static site: no backend, no volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homeunalone
+  namespace: gregbob
+  labels:
+    app: homeunalone
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homeunalone
+  template:
+    metadata:
+      labels:
+        app: homeunalone
+    spec:
+      imagePullSecrets:
+        - name: gitea-registry-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homeunalone
+          image: git.gregbob.net/szkud/homeunalone:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
