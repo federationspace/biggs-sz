@@ -22,7 +22,7 @@ spec:
     # The gateway process serves the Webapp here, not the legacy dashboard
     # (that s6 slot is retired). targetPort matches the deployment's
     # http-webapp container port (biggs.dog pattern).
-    - name: dashboard
+    - name: webapp
       port: 9119
       targetPort: http-webapp
       protocol: TCP
