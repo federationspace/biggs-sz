@@ -59,7 +59,14 @@ spec:
     victoria-metrics-operator:
       enabled: true
       crds:
-        plain: true
+        # plain: false renders the CRDs from Helm templates so they are
+        # upgraded with the release. With plain: true the CRDs were
+        # installed once (2025-10-11) and never upgraded; operator
+        # v0.76.0 writes status.lastAppliedSpec, which the stale CRD
+        # schema prunes on every write, so the controller re-applies in
+        # a loop every second (event spam + vmagent CPU throttling since
+        # the 2026-12-12 chart bump to 0.100.2).
+        plain: false
         cleanup:
           enabled: true
           image:
