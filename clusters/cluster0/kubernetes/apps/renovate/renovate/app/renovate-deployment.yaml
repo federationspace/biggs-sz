@@ -92,7 +92,7 @@ spec:
               memory: 250Mi
               cpu: 100m
             limits:
-              memory: 1Gi
+              memory: 2Gi
       dnsPolicy: ClusterFirst
       restartPolicy: Always
       volumes:
