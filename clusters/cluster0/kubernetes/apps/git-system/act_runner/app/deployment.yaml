@@ -67,7 +67,8 @@ spec:
           persistentVolumeClaim:
             claimName: act-runner-data
         - name: docker-data
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 20Gi
         - name: runner-config
           configMap:
             name: act-runner-config
