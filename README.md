@@ -71,8 +71,6 @@ clusters/cluster0/
     ├── dreamcast/                 # fenrir, fenrir-crds, gpu-arbiter-instance,
     │                             # gpu-arbiter-operator
     ├── external-secrets/         # external-secrets, onepassword-connect
-    ├── games/                     # worldofpunchout (static browser game; delete the
-    │                             # whole dir to remove the namespace)
     ├── git-system/                # gitea, act_runner
     ├── gregbob/                   # gregbob, personal site/services
     ├── hermes/                    # hermes (Matrix cluster assistant, hermes.gregbob.net)
