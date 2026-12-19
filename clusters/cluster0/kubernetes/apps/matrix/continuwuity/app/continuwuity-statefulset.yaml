@@ -33,7 +33,7 @@ spec:
                     values:
                       - worker-01
       containers:
-        - image: ghcr.io/continuwuity/continuwuity:main@sha256:d39966595cc806f876d908f20232e3f0938e308b6bf04e39672ae50bcd2e7df4
+        - image: ghcr.io/continuwuity/continuwuity:main@sha256:79a5f06bd8a6bb413d4f683c1684d2e96b5181cc5306aa6bea6e1c3e0cd22f6b
           imagePullPolicy: Always
           name: continuwuity
           env:
