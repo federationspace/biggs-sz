@@ -133,6 +133,13 @@ spec:
               value: "8080"
             - name: JF_PORT
               value: "8096"
+            # Public address Jellyfin-compatible clients are told to use
+            # (Admin > Integrations > Compatibility). Env vars are read at
+            # every start and saved over the admin-page DB value, so this
+            # fixes the doubled-scheme URL stored in the DB; the admin field
+            # greys out while the variable is set.
+            - name: SILO_JELLYFIN_PUBLIC_URL
+              value: https://silo-jellyfin.gregbob.net
             # Master key for at-rest credential encryption. Back it up
             # separately from DB dumps: losing it strands stored credentials.
             - name: SECRET_KEY

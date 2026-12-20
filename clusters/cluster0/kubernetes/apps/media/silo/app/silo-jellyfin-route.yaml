@@ -1,0 +1,26 @@
+---
+# Jellyfin-compatible clients (Roku Jellyfin channel, Infuse, VidHub, ...)
+# connect on a SEPARATE hostname pointed at the compat listener port:
+# upstream docs call for separate hostnames for Silo and for Jellyfin
+# apps, each one aimed at the right port. The public URL advertised to
+# those clients comes from SILO_JELLYFIN_PUBLIC_URL in
+# silo-deployment.yaml (it overrides the admin-page DB value at startup).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: silo-jellyfin
+  namespace: media
+spec:
+  hostnames:
+  - silo-jellyfin.gregbob.net
+  parentRefs:
+  - name: wildcard-gregbob-net
+    namespace: network
+  rules:
+  - backendRefs:
+    - name: silo-service
+      port: 8096
+    matches:
+    - path:
+        type: PathPrefix
+        value: /
