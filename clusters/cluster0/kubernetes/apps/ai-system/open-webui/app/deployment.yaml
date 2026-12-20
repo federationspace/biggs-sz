@@ -113,6 +113,11 @@ spec:
             # --- Model connection (first-start seed, then UI-owned) ---
             - name: ENABLE_OLLAMA_API
               value: "false"
+            # v0.14.1+ defaults ENABLE_RUNTIMES true when OFFLINE_MODE is unset,
+            # which would expose an in-pod model runtime surface. Pinned false:
+            # models come from radiance via the OpenAI API below.
+            - name: ENABLE_RUNTIMES
+              value: "false"
             - name: OPENAI_API_BASE_URL
               value: http://radiance.ai-system.svc.cluster.local:8000/v1
             - name: OPENAI_API_KEY
