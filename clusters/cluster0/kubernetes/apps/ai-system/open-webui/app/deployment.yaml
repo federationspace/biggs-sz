@@ -50,11 +50,13 @@ spec:
           type: RuntimeDefault
       containers:
         - name: open-webui
-          # ghcr.io/open-webui/open-webui v0.13.5-slim (multi-arch index).
-          # Slim skips the baked-in embedding/whisper models; those live under
-          # the data volume (HF_HOME etc.), which hides the baked copies
-          # anyway, so they download there on first use.
-          image: ghcr.io/open-webui/open-webui:v0.14.3-slim@sha256:89dc128359c27d7380dc6096b03a53d3a5e9740289e859086b25acd1a3762b47
+          # ghcr.io/open-webui/open-webui v0.14.3 (multi-arch index).
+          # The standard image carries the document extraction and
+          # vector/embedding libs the slim variant omits.
+          # The embedding/whisper models live under the data volume
+          # (HF_HOME etc.), which hides the baked copies anyway, so
+          # they download there on first use.
+          image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
           imagePullPolicy: IfNotPresent
           env:
             - name: WEBUI_URL
