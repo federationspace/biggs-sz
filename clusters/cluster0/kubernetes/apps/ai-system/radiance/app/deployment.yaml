@@ -80,7 +80,7 @@ spec:
           # Docker Hub stilldeadcode/radiance 2.11.0, linux/amd64 platform
           # manifest (the tag is an OCI index). Fast-moving image: re-pin on
           # engine updates, never run :latest.
-          image: docker.io/stilldeadcode/radiance:2.11.0@sha256:b56da29bb34220667a785a6f0c576ab4ba8d5a371dfea884c1f62b3f79502c51
+          image: docker.io/stilldeadcode/radiance:2.13.0@sha256:0e00ca2f8243da7e35f79df0eb0a57f76e0d1370034456f96bfada9d5ca0c328
           imagePullPolicy: IfNotPresent
           args:
             # 2.x takes no 1.x flags; the one file holds every setting.
