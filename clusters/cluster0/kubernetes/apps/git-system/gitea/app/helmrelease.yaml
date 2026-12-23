@@ -434,11 +434,11 @@ spec:
       # Either specify inline `key` and `secret` or refer to them via `existingSecret`
       ## @param gitea.oauth OAuth configuration
       oauth:
-        # Pocket ID sign-in (https://id.gregbob.net). Additive: the
-        # username/password form stays available and
-        # gitea.config.service.DISABLE_REGISTRATION above stays true, so no
-        # new accounts are created; first use links the Pocket ID identity
-        # to the signed-in account.
+        # Pocket ID sign-in (https://id.gregbob.net). Sole interactive
+        # sign-in method: the username/password form is disabled via
+        # gitea.config.service.ENABLE_PASSWORD_SIGNIN_FORM below. Who may
+        # sign in is the client's allowed user groups in Pocket ID
+        # (gitea-users, gitea-admins).
         - name: PocketID
           provider: openidConnect
           existingSecret: gitea-oidc
@@ -468,6 +468,28 @@ spec:
         service:
           DISABLE_REGISTRATION: true
           REGISTER_EMAIL_CONFIRM: true
+          # Hide the username/password sign-in form: the login page shows
+          # only the Pocket ID button. API tokens and HTTP basic auth with
+          # a token keep working; basic auth with a PASSWORD also keeps
+          # working (ENABLE_BASIC_AUTHENTICATION stays at its default
+          # true) because the admin-credentials workflow for issue ops
+          # depends on it.
+          ENABLE_PASSWORD_SIGNIN_FORM: false
+        # Registration via Pocket ID: first sign-in with a Pocket ID
+        # identity that has no Gitea link auto-creates the account from
+        # claims. Gitea requires non-empty sub, email and a username
+        # claim; Pocket ID does not send the default 'nickname' claim, so
+        # take the username from preferred_username. The email and profile
+        # scopes are requested so those claims arrive. REGISTER_EMAIL_
+        # CONFIRM is set false here because the [service] value (true)
+        # would make auto-registered accounts inactive pending an email
+        # confirmation that Pocket ID, a passkey-only IdP, has already
+        # performed.
+        oauth2_client:
+          ENABLE_AUTO_REGISTRATION: true
+          REGISTER_EMAIL_CONFIRM: false
+          OPENID_CONNECT_SCOPES: profile email
+          USERNAME: preferred_username
         federation:
           ENABLED: false
         database:
