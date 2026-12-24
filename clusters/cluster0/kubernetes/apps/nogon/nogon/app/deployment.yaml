@@ -109,7 +109,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: nogon
-          image: ghcr.io/asciimoo/nogon:v0.22.0
+          image: ghcr.io/asciimoo/nogon:v0.23.0
           imagePullPolicy: IfNotPresent
           # ASSUMPTION: no upstream resource guidance; 100m/256Mi requests
           # cover the search API, 500m/1Gi leaves headroom for bulk indexing
