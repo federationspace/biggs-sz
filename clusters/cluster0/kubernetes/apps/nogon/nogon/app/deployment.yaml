@@ -3,23 +3,22 @@
 # you visit and the files you keep (ghcr.io/asciimoo/nogon, single-binary Go
 # server + terminal client; the web UI is served by the server).
 #
-# Image pin: v0.22.0, the latest stable release (2026-11-19, the release
-# that renamed hister to nogon; existing config and data are reused, no move
-# or reindex). Pinned by tag per this plan's decision; the v0.22.0 multi-arch
-# index digest is
-# sha256:d1b427c7f876e64e6212e000df60d33c2e418b60372582b56cfee719eafd4107
-# (verified against GHCR 2026-12-05; identical to the digest biggs.dog pins
-# on the legacy ghcr.io/asciimoo/hister image, i.e. the same artifact under
-# the renamed repository). Renovate's docker manager scans clusters/**.yaml
-# and will propose tag bumps.
+# Image pin: v0.23.0, the latest stable release (2026-12-23; a feature
+# release adding personal preferences, calendar searches and nested
+# results). The hister->nogon rename was v0.22.0 (2026-11-19); existing
+# config and data are reused, no move or reindex. Pinned by tag per this
+# plan's decision; the v0.23.0 multi-arch index digest is
+# sha256:06ab8372f5f10862c44443b5ddb4e2124de02f3ece18361e659299418af0763a
+# (verified against GHCR 2026-12-27). Renovate's docker manager scans
+# clusters/**.yaml and will propose tag bumps.
 #
 # Config is env-first (docs: configuration#environment-variables):
 # NOGON__<SECTION>__<KEY> overrides; the legacy HISTER_ spelling is still
 # accepted and a nonempty NOGON_ value wins when both are present.
 #
-# The v0.22.0 image still bakes the legacy defaults: WorkingDir
+# The v0.23.0 image still bakes the legacy defaults: WorkingDir
 # /hister/data and env HISTER_DATA_DIR=/hister/data (verified from the image
-# config 2026-12-05). With a read-only root filesystem the app cannot write
+# config 2026-12-27). With a read-only root filesystem the app cannot write
 # there, so NOGON_DATA_DIR points at the emptyDir volume below.
 #
 # Storage: SQL state (users, web sessions, saved search queries, the
@@ -146,7 +145,7 @@ spec:
             # server.base_url); must match the public hostname.
             - name: NOGON__SERVER__BASE_URL
               value: https://nogon.gregbob.net
-            # Explicit data dir: the v0.22.0 image bakes
+            # Explicit data dir: the v0.23.0 image bakes
             # HISTER_DATA_DIR=/hister/data (WorkingDir /hister/data) and the
             # root filesystem is read-only. NOGON_DATA_DIR overrides
             # app.directory (docs).
