@@ -1,0 +1,84 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: youtube-manager
+  name: youtube-manager
+  namespace: media
+spec:
+  # Single replica: the SQLite config DB is single-writer and only one
+  # download job runs at a time. Recreate so the old pod fully terminates
+  # before the new one starts (two pods would corrupt the DB / share the RWO
+  # PVC on the same node).
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: youtube-manager
+  template:
+    metadata:
+      labels:
+        app: youtube-manager
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: control-00
+      imagePullSecrets:
+        - name: gitea-registry-pull-secret
+      containers:
+        # Built by .gitea/workflows in the source repo (Gitea Actions on the
+        # cluster0 act_runner) and pushed to git.gregbob.net/szkud/youtube-manager.
+        # :latest + imagePullPolicy Always so a yt-dlp --no-cache rebuild is
+        # picked up on the next restart (YouTube changes its player often).
+        # Starts as root and drops to uid/gid 1000 via gosu, so no
+        # securityContext (runAsNonRoot would break PUID/PGID).
+        - image: git.gregbob.net/szkud/youtube-manager:latest
+          imagePullPolicy: Always
+          name: youtube-manager
+          env:
+            - name: TZ
+              value: "America/Detroit"
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: UMASK
+              value: "002"
+            # The youtube folder sits beside tv/ and movies/ on the shared NFS
+            # media volume. Mount media-pvc at /mnt/media (the same path Silo
+            # uses) so this path is identical to what the media server reports.
+            - name: MEDIA_DIR
+              value: "/mnt/media/tank/media/youtube"
+          ports:
+            - name: youtube-manager-port
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: youtube-manager-config
+              mountPath: /config
+            - name: youtube-manager-media
+              mountPath: /mnt/media
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 100m
+            limits:
+              memory: 2Gi
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      volumes:
+        - name: youtube-manager-config
+          persistentVolumeClaim:
+            claimName: "youtube-manager-config-ceph"
+        - name: youtube-manager-media
+          persistentVolumeClaim:
+            claimName: "media-pvc"
