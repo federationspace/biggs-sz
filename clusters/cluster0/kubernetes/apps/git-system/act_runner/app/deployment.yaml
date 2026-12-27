@@ -16,9 +16,31 @@ spec:
       labels:
         app: act-runner
     spec:
+      initContainers:
+        - name: docker-dind
+          image: docker:29.4.1-dind
+          restartPolicy: Always
+          args: ["--storage-driver=vfs"]
+          securityContext:
+            privileged: true
+          env:
+            - name: DOCKER_TLS_CERTDIR
+              value: ""
+          volumeMounts:
+            - name: docker-data
+              mountPath: /var/lib/docker
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 4Gi
+        - name: wait-for-dind
+          image: docker:29.4.1-dind
+          command: ["sh", "-c", "until wget -q -O /dev/null http://127.0.0.1:2375/version 2>/dev/null; do sleep 1; done"]
       containers:
         - name: act-runner
-          image: gitea/act_runner:latest
+          image: gitea/act_runner:0.6.1
           imagePullPolicy: Always
           env:
             - name: GITEA_INSTANCE_URL
@@ -45,23 +67,6 @@ spec:
               memory: 128Mi
             limits:
               memory: 2Gi
-        - name: docker-dind
-          image: docker:dind
-          args: ["--storage-driver=vfs"]
-          securityContext:
-            privileged: true
-          env:
-            - name: DOCKER_TLS_CERTDIR
-              value: ""
-          volumeMounts:
-            - name: docker-data
-              mountPath: /var/lib/docker
-          resources:
-            requests:
-              cpu: 50m
-              memory: 256Mi
-            limits:
-              memory: 4Gi
       volumes:
         - name: runner-data
           persistentVolumeClaim:
