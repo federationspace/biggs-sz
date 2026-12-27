@@ -51,7 +51,7 @@ spec:
             - name: MEDIA_DIR
               value: "/mnt/media/tank/media/youtube"
           ports:
-            - name: youtube-manager-port
+            - name: youtube-mgr
               containerPort: 8080
               protocol: TCP
           readinessProbe:
