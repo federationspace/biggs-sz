@@ -24,4 +24,4 @@ resources:
   - ./romm/ks.yaml
   - ./pinepods/ks.yaml
   - ./silo/ks.yaml
-  - ./youtube-manager/ks.yaml
+  # - ./youtube-manager/ks.yaml
