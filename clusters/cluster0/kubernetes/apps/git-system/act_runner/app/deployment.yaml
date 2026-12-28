@@ -18,7 +18,7 @@ spec:
     spec:
       initContainers:
         - name: docker-dind
-          image: docker:29.4.1-dind
+          image: docker:29.10.2-dind
           restartPolicy: Always
           args: ["--storage-driver=vfs"]
           securityContext:
@@ -36,7 +36,7 @@ spec:
             limits:
               memory: 4Gi
         - name: wait-for-dind
-          image: docker:29.4.1-dind
+          image: docker:29.10.2-dind
           command: ["sh", "-c", "until wget -q -O /dev/null http://127.0.0.1:2375/version 2>/dev/null; do sleep 1; done"]
       containers:
         - name: act-runner
