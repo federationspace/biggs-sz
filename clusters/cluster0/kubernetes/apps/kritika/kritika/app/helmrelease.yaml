@@ -21,12 +21,14 @@
 # Nous Portal API key, the in-cluster Radiance engine key) comes from the
 # kritika-credentials ExternalSecret.
 #
-# Review model: DeepSeek V4.1 Flash 1017 via the Nous Research portal
-# inference API (OpenAI-compatible), the user's portal subscription. Model id
-# deepseek/deepseek-v4.1-flash-1017 (1M context, reasoning, default effort
-# high). Pricing: promo $0.03/$0.12 per 1M in/out verified 2026-11-25 (list
-# $0.15/$0.60); rates drift, and the dashboard marks calls Unpriced rather
-# than failing if the API reports no cost and this block goes stale.
+# Review model: DeepSeek V4 Flash via the Nous Research portal inference
+# API (OpenAI-compatible), the user's portal subscription. Model id
+# deepseek/deepseek-v4-flash-0731 (1M context, reasoning, default effort
+# high). Switched 2026-12-31 from deepseek/deepseek-v4.1-flash-1017 after
+# its $0.03/$0.12 promo (a 10-day sale, verified 2026-11-25) lapsed ~Dec 4
+# and 1017 returned to $0.135/$0.54 per 1M in/out (list $0.15/$0.60).
+# Rates drift, and the dashboard marks calls Unpriced rather than failing
+# if the API reports no cost and this block goes stale.
 #
 # The instance does not review until the 1Password items exist (see the PR
 # body) and the GitHub App clientId below is real.
@@ -110,16 +112,21 @@ spec:
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
       providers:
-        # DeepSeek V4.1 Flash 1017 via the Nous Research portal inference
-        # API (OpenAI-compatible). Key: Portal API key, 1Password item
-        # nous-api-key (property api-key) in the biggs-sz vault.
+        # DeepSeek V4 Flash via the Nous Research portal inference API
+        # (OpenAI-compatible). Key: Portal API key, 1Password item
+        # nous-api-key (property api-key) in the biggs-sz vault. Note the
+        # portal's "DeepSeek V4 Flash" is the -0731 snapshot; the bare
+        # deepseek/deepseek-v4-flash id is the older, pricier 0423 build.
         nous:
           type: openai
           baseUrl: https://inference-api.nousresearch.com/v1
           apiKey: { env: NOUS_API_KEY }
-          # Promo pricing verified 2026-11-25 (list $0.15/$0.60 per 1M).
+          # Pricing verified 2026-12-31 against the live model catalog
+          # (inference-api.nousresearch.com/v1/models; the portal page
+          # shows the rounded $0.05/$0.16). Cache reads bill $0.0135/1M;
+          # the block tracks input/output only, as before.
           pricing:
-            deepseek/deepseek-v4.1-flash-1017: { input: 0.03, output: 0.12 }
+            deepseek/deepseek-v4-flash-0731: { input: 0.054, output: 0.162 }
         # Local Radiance on ai-00 (qwen3.8-27b-fp8, ai-system):
         # OpenAI-compatible in-cluster server, model id `local`, engine key
         # from the existing 1Password item radiance (property api-key), the
@@ -133,19 +140,23 @@ spec:
           pricing:
             local: { input: 0, output: 0 }
       agent:
-        # DeepSeek V4.1 Flash 1017 is a reasoning model (default effort
-        # high). Biggs.dog ran its reasoning-model reviews at these bounds
+        # DeepSeek V4 Flash is a reasoning model (default effort high,
+        # like the 1017 it replaces). Biggs.dog ran its reasoning-model
+        # reviews at these bounds
         # after 45m proved too short; docs caps: timeout 2h35m (tokens
         # 4M default). A review/follow-up runner Job's deadline derives from
         # this timeout, so no runner.jobTemplate override is needed.
         timeout: 90m
         tokens: 8000000
       review:
-        # Runs on DeepSeek V4.1 Flash 1017 via the Nous portal. Fallback to
-        # the in-cluster Radiance model (zero marginal cost) if a call fails
-        # after provider retries. Embeddings off (no embedding block),
-        # pollInterval default (10m).
-        model: "nous/deepseek/deepseek-v4.1-flash-1017"
+        # Runs on DeepSeek V4 Flash via the Nous portal; switched from
+        # deepseek-v4.1-flash-1017 on 2026-12-31 after its promo lapsed.
+        # Rollback: point this back at "nous/deepseek/deepseek-v4.1-flash-
+        # 1017" and re-add its pricing entry ($0.135/$0.54 per 1M as of
+        # 2026-12-31). Fallback to the in-cluster Radiance model (zero
+        # marginal cost) if a call fails after provider retries.
+        # Embeddings off (no embedding block), pollInterval default (10m).
+        model: "nous/deepseek/deepseek-v4-flash-0731"
         fallback: "local/local"
     envFrom:
       - secretRef:
