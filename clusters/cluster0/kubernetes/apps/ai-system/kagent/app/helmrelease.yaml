@@ -1,4 +1,4 @@
-# kagent 0.10.7 controller + UI + tools + kmcp + built-in k8s-agent.
+# kagent 0.10.8 controller + UI + tools + kmcp + built-in k8s-agent.
 # Every built-in agent defaults to enabled=true (demo profile); this values
 # block keeps k8s-agent (the test agent) and disables the rest.
 # Default ModelConfig -> local radiance (model "local"). Postgres is BYO
@@ -16,15 +16,15 @@ spec:
     namespace: flux-system
   interval: 3m
   # Flux's helm-controller records OCI chart versions as
-  # "<version>+<digest12>" (e.g. 0.10.7+b3c52625e511) and the 0.10.x chart
+  # "<version>+<digest12>" (e.g. 0.10.8+e8a3c5074576) and the 0.10.x chart
   # stamps that unsanitized string into the app.kubernetes.io/version label
   # of its 15 main-chart objects ("+" is an invalid label value ->
   # InstallFailed). It sanitizes helm.sh/chart (underscore, valid), which
   # is what the patch targets; subchart objects keep their own plain
-  # versions (tools 0.3.2, kmcp 0.3.0) and are untouched. Image tags are
+  # versions (tools 0.3.3, kmcp 0.3.0) and are untouched. Image tags are
   # fixed separately by pinning values.tag, which the templates coalesce
   # ahead of .Chart.Version. The digest is immutable per tag, so the
-  # literal is stable; if the chart is ever re-published under 0.10.7 the
+  # literal is stable; if the chart is ever re-published under 0.10.8 the
   # target stops matching and the invalid label reappears.
   postRenderers:
     - kustomize:
@@ -32,14 +32,14 @@ spec:
           - patch: |-
               - op: replace
                 path: /metadata/labels/app.kubernetes.io~1version
-                value: "0.10.7"
+                value: "0.10.8"
             target:
-              labelSelector: helm.sh/chart=kagent-0.10.7_b3c52625e511
+              labelSelector: helm.sh/chart=kagent-0.10.8_e8a3c5074576
   values:
     # Image tag fallback: templates use coalesce .Values.tag ... .Chart.Version
     # for controller/ui/agent images; .Chart.Version carries the invalid
     # "+digest" suffix under Flux OCI installs.
-    tag: "0.10.7"
+    tag: "0.10.8"
     providers:
       default: openAI
       openAI:
