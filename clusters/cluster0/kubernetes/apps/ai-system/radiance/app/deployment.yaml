@@ -77,7 +77,7 @@ spec:
           type: Unconfined
       containers:
         - name: radiance
-          # Docker Hub stilldeadcode/radiance 2.11.0, linux/amd64 platform
+          # Docker Hub stilldeadcode/radiance 2.14.0, linux/amd64 platform
           # manifest (the tag is an OCI index). Fast-moving image: re-pin on
           # engine updates, never run :latest.
           image: docker.io/stilldeadcode/radiance:2.14.0@sha256:4ffffc0fc6415aedb17a276ee1eb28c2e49bb73b7756714040c02ae59ef571b2
