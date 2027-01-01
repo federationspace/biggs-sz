@@ -1,0 +1,101 @@
+---
+# Exa MCP server: self-hosted Model Context Protocol server providing Exa's
+# AI-native search (web search, URL fetch, advanced search) over streamable
+# HTTP at :3000/mcp, proxying to the Exa API. Ported from biggs.dog
+# (cluster1 ai-system/exa-mcp).
+#
+# Stateless, egress to Exa only, no Kubernetes API calls: no ServiceAccount
+# (biggs-sz xcpng-mcp convention). No GPU pin: this is a CPU-only proxy;
+# biggs.dog's nvidia.com/gpu.present nodeSelector + toleration is its own
+# GPU-node topology and does not exist here (ai-00 is the ROCm LLM host).
+#
+# Image: the tag biggs.dog runs today (the 3.2.1-httpN series is shrinedogg's
+# build line; docker.io/shrinedogg/exa-mcp-server also carries newer plain
+# 3.4.x tags if a bump is ever wanted).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exa-mcp
+  namespace: ai-system
+  labels:
+    app.kubernetes.io/name: exa-mcp
+    app.kubernetes.io/version: "3.2.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: exa-mcp
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: exa-mcp
+        app.kubernetes.io/version: "3.2.1"
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: server
+          image: docker.io/shrinedogg/exa-mcp-server:3.2.1-http14
+          imagePullPolicy: IfNotPresent
+          env:
+            # Exa API key, materialized by the exa-api-key ExternalSecret
+            # (1Password item exa-api-key, vault biggs-sz, field label
+            # `password`). Required by Exa's search API for all tool calls.
+            - name: EXA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: exa-api-key
+                  key: api-key
+            # Tools the server exposes. Defaults are web_search_exa +
+            # web_fetch_exa; web_search_advanced_exa adds category, date,
+            # domain and text filters. The kagent Agent sees exactly this
+            # set (v1alpha2 MCP tool references carry no per-tool filter).
+            - name: ENABLED_TOOLS
+              value: "web_search_exa,web_fetch_exa,web_search_advanced_exa"
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - "ALL"
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 100Mi
