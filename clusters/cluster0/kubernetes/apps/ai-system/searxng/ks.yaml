@@ -1,0 +1,44 @@
+# Self-hosted web search for kagent, no external accounts or API keys:
+# SearXNG (metasearch engine, official image) behind a small MCP server
+# (danchev/searXNG, streamable HTTP) that kagent reaches through the
+# RemoteMCPServer CR; search-agent is the first agent wired to it.
+# Replaces the exa-mcp stack (retirement lands as a separate change once
+# this one is verified live).
+#
+# Convergence sequence after merge (each stage is visible, not silent):
+#   1. ESO searxng-secret turns Ready (1Password item searxng-secret-key,
+#      vault biggs-sz, field `secret-key` - created before merge).
+#   2. Pod searxng goes Running/Ready (/healthz probes).
+#   3. Pod searxng-mcp goes Running/Ready (tcp probes on :8000).
+#   4. RemoteMCPServer searxng-mcp turns Accepted=True once the kagent
+#      controller completes initialize + tools/list against the server.
+#   5. Agent search-agent goes live in the kagent UI.
+#
+# No healthCheckExprs on purpose: they would block this Kustomization (and
+# its prune) until the prerequisite 1Password item exists.
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app searxng
+  namespace: flux-system
+spec:
+  dependsOn:
+    # kagent: RemoteMCPServer + Agent CRDs and default-model-config.
+    # secretstore: ClusterSecretStore onepassword-connect for the
+    # ExternalSecret.
+    - name: kagent
+    - name: secretstore
+  targetNamespace: ai-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./clusters/cluster0/kubernetes/apps/ai-system/searxng/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  wait: true
+  interval: 3m
+  retryInterval: 1m
+  timeout: 2m

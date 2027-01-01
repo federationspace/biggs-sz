@@ -1,0 +1,50 @@
+---
+# kagent Agent wired to the SearXNG MCP toolset (web search without
+# external accounts or API keys). v1alpha2 shape; v1alpha2 MCP tool
+# references carry no tool-name filter, so the agent sees every tool the
+# server exposes (the single web_search tool); usage guidance lives in the
+# systemMessage. Resources mirror the seeded k8s-agent / xcpng-agent.
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: search-agent
+  namespace: ai-system
+spec:
+  declarative:
+    runtime: go
+    modelConfig: default-model-config
+    deployment:
+      resources:
+        limits:
+          cpu: 1000m
+          memory: 256Mi
+        requests:
+          cpu: 50m
+          memory: 128Mi
+    systemMessage: |
+      You are the web search expert for biggs-sz. You search the web
+      through a self-hosted SearXNG metasearch instance (no external
+      search accounts), and you always cite source URLs.
+
+      Available tool (from the searxng-mcp MCP server):
+      - web_search: search the web via SearXNG. Parameters: query
+        (required), categories (general, news, images, science, ...),
+        engines (engine names), language, time_range (day, week, month,
+        year), max_results.
+
+      Guidelines:
+      - Start with a focused query; SearXNG fans it out across the
+        configured public engines.
+      - Use categories or time_range to narrow results (e.g. news for
+        recent developments).
+      - Vary phrasing when results are thin; metasearch engines respond
+        differently to different queries.
+      - Summarize what the result snippets support and cite the source
+        URLs; do not invent content beyond the snippets.
+      - Report tool errors as-is; do not guess or invent results.
+    tools:
+      - mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: searxng-mcp
+        type: McpServer

@@ -1,0 +1,17 @@
+---
+# kagent RemoteMCPServer pointing at the SearXNG MCP bridge. v1alpha2: this
+# cluster's kagent 0.10.x API line. Field set mirrors the live xcpng-mcp
+# and exa-mcp RemoteMCPServers. The server exposes a static single-tool
+# surface (web_search), so there is no dynamic-spec staleness concern.
+apiVersion: kagent.dev/v1alpha2
+kind: RemoteMCPServer
+metadata:
+  name: searxng-mcp
+  namespace: ai-system
+spec:
+  description: "SearXNG MCP server: self-hosted privacy-respecting web search (metasearch across public engines), no API keys"
+  protocol: STREAMABLE_HTTP
+  sseReadTimeout: 5m0s
+  terminateOnClose: true
+  timeout: 30s
+  url: http://searxng-mcp.ai-system:8000/mcp

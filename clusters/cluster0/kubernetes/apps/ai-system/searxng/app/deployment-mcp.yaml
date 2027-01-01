@@ -1,0 +1,88 @@
+---
+# SearXNG MCP bridge (danchev/searXNG): exposes SearXNG search to kagent as
+# a streamable-HTTP MCP server at :8000/mcp, pointing at the in-cluster
+# SearXNG. Image pinned tag+digest: the project publishes only `latest`
+# and sha-<commit> tags, and sha tags are not version-parseable (Renovate
+# would freeze on them), so the digest on `latest` is the trackable pin.
+# Args are the project's argparse surface (--transport/--host/--port/
+# --instance-url/--log-level). The server is unauthenticated by design;
+# ClusterIP-only, same posture as xcpng-mcp.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng-mcp
+  namespace: ai-system
+  labels:
+    app.kubernetes.io/name: searxng-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: searxng-mcp
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: searxng-mcp
+    spec:
+      # No ServiceAccount: the pod calls no Kubernetes API.
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        # The image ships a non-root mcpuser (Containerfile USER directive).
+        runAsNonRoot: true
+      containers:
+        - name: server
+          image: ghcr.io/danchev/searxng:latest@sha256:1b85e82044462aaf50e892179a64e945e1672c4199e6a0f94ce95572e309489c
+          imagePullPolicy: IfNotPresent
+          args:
+            - --transport
+            - http
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            - --instance-url
+            - http://searxng.ai-system:8080
+            - --log-level
+            - INFO
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - "ALL"
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
