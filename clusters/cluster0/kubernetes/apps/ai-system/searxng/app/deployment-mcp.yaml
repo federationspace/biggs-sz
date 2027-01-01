@@ -1,12 +1,27 @@
 ---
-# SearXNG MCP bridge (danchev/searXNG): exposes SearXNG search to kagent as
-# a streamable-HTTP MCP server at :8000/mcp, pointing at the in-cluster
-# SearXNG. Image pinned tag+digest: the project publishes only `latest`
-# and sha-<commit> tags, and sha tags are not version-parseable (Renovate
-# would freeze on them), so the digest on `latest` is the trackable pin.
-# Args are the project's argparse surface (--transport/--host/--port/
-# --instance-url/--log-level). The server is unauthenticated by design;
-# ClusterIP-only, same posture as xcpng-mcp.
+# SearXNG MCP bridge (danchev/searXNG, PyPI package "searxng" 0.1.2):
+# exposes SearXNG search to kagent as a streamable-HTTP MCP server at
+# :8000/mcp, pointing at the in-cluster SearXNG.
+#
+# Runtime: the official uv image runs `uvx searxng==0.1.2` from PyPI. The
+# project's own ghcr image (ghcr.io/danchev/searxng) is NOT used: its
+# Containerfile installs the project editable and copies only the venv into
+# the runtime stage, so every container dies at startup with
+# "ModuleNotFoundError: No module named 'searxng'" (verified in-cluster,
+# 2027-01-01, at digest 1b85e820...; the Containerfile is unchanged since
+# it was introduced, so no tag of that image works). PyPI is the project's
+# working distribution channel; uvx pins the exact version.
+#
+# Everything after the package spec passes through to the server's argparse
+# (verified in-pod against 0.1.2; a literal `--` would be passed through and
+# rejected by the parser, so do not add one).
+# The server is unauthenticated by design; ClusterIP-only, same posture as
+# xcpng-mcp. The uv image runs as root; the container holds no credentials
+# (the SearXNG URL only) and has no Kubernetes API access.
+#
+# First start resolves and installs from PyPI (tens of seconds); the uv
+# cache lives on the /tmp emptyDir, so container restarts within the pod
+# reuse it. Probe initial delays allow for the cold install.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,16 +46,13 @@ spec:
       # No ServiceAccount: the pod calls no Kubernetes API.
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
-      # No runAsNonRoot here: the image's USER is a name (mcpuser), and the
-      # kubelet cannot verify a named user as non-root - setting the field
-      # blocks every pod with CreateContainerConfigError ("image has
-      # non-numeric user (mcpuser), cannot verify user is non-root"). The
-      # image already runs as its built-in non-root mcpuser.
       containers:
         - name: server
-          image: ghcr.io/danchev/searxng:latest@sha256:1b85e82044462aaf50e892179a64e945e1672c4199e6a0f94ce95572e309489c
+          image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim@sha256:e5b65587bce7de595f299855d7385fe7fca39b8a74baa261ba1b7147afa78e58
           imagePullPolicy: IfNotPresent
-          args:
+          command:
+            - uvx
+            - searxng==0.1.2
             - --transport
             - http
             - --host
@@ -51,6 +63,11 @@ spec:
             - http://searxng.ai-system:8080
             - --log-level
             - INFO
+          env:
+            # Writable uv cache on the emptyDir below; keeps restarts
+            # within the pod off the network.
+            - name: UV_CACHE_DIR
+              value: /tmp/uv-cache
           ports:
             - name: http
               containerPort: 8000
@@ -58,14 +75,14 @@ spec:
           livenessProbe:
             tcpSocket:
               port: http
-            initialDelaySeconds: 10
-            periodSeconds: 20
+            initialDelaySeconds: 60
+            periodSeconds: 30
             timeoutSeconds: 5
           readinessProbe:
             tcpSocket:
               port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
+            initialDelaySeconds: 30
+            periodSeconds: 15
             timeoutSeconds: 3
           resources:
             requests:
@@ -87,4 +104,4 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 64Mi
+            sizeLimit: 256Mi
