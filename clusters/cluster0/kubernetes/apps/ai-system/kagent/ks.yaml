@@ -1,4 +1,4 @@
-# kagent 0.10.7 (0.x line, no substrate): CRDs via the kagent-crds OCI
+# kagent 0.10.8 (0.x line, no substrate): CRDs via the kagent-crds OCI
 # chart, then credentials, then the main chart. The main chart renders
 # ModelConfig + Agent CRs, so it must wait for the CRDs. cnpg-databases
 # (wait: true upstream) gates the controller's Postgres.
