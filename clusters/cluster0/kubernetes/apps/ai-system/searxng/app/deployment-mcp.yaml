@@ -31,9 +31,11 @@ spec:
       # No ServiceAccount: the pod calls no Kubernetes API.
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
-      securityContext:
-        # The image ships a non-root mcpuser (Containerfile USER directive).
-        runAsNonRoot: true
+      # No runAsNonRoot here: the image's USER is a name (mcpuser), and the
+      # kubelet cannot verify a named user as non-root - setting the field
+      # blocks every pod with CreateContainerConfigError ("image has
+      # non-numeric user (mcpuser), cannot verify user is non-root"). The
+      # image already runs as its built-in non-root mcpuser.
       containers:
         - name: server
           image: ghcr.io/danchev/searxng:latest@sha256:1b85e82044462aaf50e892179a64e945e1672c4199e6a0f94ce95572e309489c
