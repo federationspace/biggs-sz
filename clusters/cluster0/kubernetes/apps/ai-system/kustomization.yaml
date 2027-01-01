@@ -11,5 +11,4 @@ resources:
   - ./radiance-dashboard/ks.yaml
   - ./kagent/ks.yaml
   - ./xcpng-mcp/ks.yaml
-  - ./exa-mcp/ks.yaml
   - ./searxng/ks.yaml
