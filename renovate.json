@@ -65,6 +65,12 @@
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[0-9a-f]+$"
     },
     {
+      "description": "lk-jwt-service 0.11.0+ is application-service only: it refuses to start without LIVEKIT_AS_TOKEN/LIVEKIT_HS_TOKEN plus LIVEKIT_HS_SERVER_NAME, ignores LIVEKIT_FULL_ACCESS_HOMESERVERS (remote publish becomes default-denied), and AS mode needs homeserver support for MSC4502/MSC4512, which continuwuity does not serve (capability probe 2026-12-27, re-run 2027-01-01). HOLD #457: stay on the 0.10.x standalone line until the homeserver migrates (Tuwunel 2.1.0+ or Synapse); re-run the probe before any future 0.11.0+ attempt",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/element-hq/lk-jwt-service"],
+      "allowedVersions": "<0.11.0"
+    },
+    {
       "description": "Flux HelmRelease dependencies",
       "matchManagers": ["flux"],
       "matchDatasources": ["helm"],
