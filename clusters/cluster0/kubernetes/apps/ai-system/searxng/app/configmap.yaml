@@ -1,0 +1,31 @@
+---
+# SearXNG configuration override. use_default_settings: true keeps the
+# built-in defaults for everything not listed here (the limiter stays off,
+# so no valkey/redis sidecar is needed; server.secret_key keeps the default
+# placeholder, overwritten at runtime by the SEARXNG_SECRET env from the
+# searxng-secret ExternalSecret). The engine image's entrypoint only creates
+# its own settings.yml when one is absent; the init container copies this
+# file into the writable /etc/searxng emptyDir so the entrypoint finds a
+# valid, present file and its ownership handling succeeds.
+#
+# The json format is what the MCP bridge consumes; SearXNG ships with JSON
+# output disabled.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng-config
+  namespace: ai-system
+  labels:
+    app.kubernetes.io/name: searxng
+data:
+  settings.yml: |
+    use_default_settings: true
+
+    server:
+      base_url: "http://searxng.ai-system:8080/"
+      limiter: false
+
+    search:
+      formats:
+        - html
+        - json

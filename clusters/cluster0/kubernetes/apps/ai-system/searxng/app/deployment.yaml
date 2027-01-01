@@ -1,0 +1,104 @@
+---
+# SearXNG metasearch engine (official image), an API-only internal service:
+# no HTTPRoute, no public exposure; the searxng-mcp bridge is its only
+# consumer. The image runs as root by design (its entrypoint chowns the
+# volume mounts and execs granian), and the ai-system namespace is PSA
+# privileged, so no securityContext is imposed here - do not add
+# runAsNonRoot without re-checking the entrypoint's ownership handling.
+#
+# The init container copies the ConfigMap settings.yml into a writable
+# emptyDir at /etc/searxng (the image ships cp; the entrypoint uses it), so
+# the engine's entrypoint skips creating its template copy and its
+# ownership handling succeeds on a writable directory.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng
+  namespace: ai-system
+  labels:
+    app.kubernetes.io/name: searxng
+    app.kubernetes.io/version: "2027.1.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: searxng
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: searxng
+        app.kubernetes.io/version: "2027.1.1"
+    spec:
+      # No ServiceAccount: the pod calls no Kubernetes API (search engines
+      # only).
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: copy-config
+          image: docker.io/searxng/searxng:2027.1.1-d2cb973ba
+          imagePullPolicy: IfNotPresent
+          command:
+            - cp
+            - /config/settings.yml
+            - /etc-searxng/settings.yml
+          volumeMounts:
+            - name: config-src
+              mountPath: /config
+              readOnly: true
+            - name: config
+              mountPath: /etc-searxng
+      containers:
+        - name: searxng
+          image: docker.io/searxng/searxng:2027.1.1-d2cb973ba
+          imagePullPolicy: IfNotPresent
+          env:
+            # Session-signing key; without it the entrypoint's template copy
+            # would generate a throwaway random one at every start.
+            - name: SEARXNG_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: searxng-secret
+                  key: secret-key
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/searxng
+            - name: data
+              mountPath: /var/cache/searxng
+      volumes:
+        - name: config-src
+          configMap:
+            name: searxng-config
+        - name: config
+          emptyDir:
+            sizeLimit: 10Mi
+        - name: data
+          emptyDir:
+            sizeLimit: 1Gi
