@@ -1,0 +1,46 @@
+# Exa MCP server (self-hosted shrinedogg/exa-mcp-server) as a kagent MCP
+# tool source: Exa's AI-native web search, URL fetch and advanced search
+# over streamable HTTP at exa-mcp.ai-system:3000/mcp. Ported from biggs.dog
+# (cluster1 ai-system/exa-mcp), rewritten for this cluster's kagent 0.10.x
+# API line (kagent.dev/v1alpha2; biggs.dog runs api.kagent.dev/v1alpha3).
+#
+# Convergence sequence after merge (each stage is visible, not silent):
+#   1. ESO exa-api-key stays OutOfSync until the 1Password item
+#      exa-api-key (vault biggs-sz, field label `password`) exists.
+#   2. Pod exa-mcp stays CreateContainerConfigError until the ESO turns
+#      Ready and the Secret materializes.
+#   3. The pod goes Running/Ready (HTTP probes on /health).
+#   4. RemoteMCPServer exa-mcp turns Accepted=True once the kagent
+#      controller completes initialize + tools/list against the server.
+#   5. Agent exa-agent goes live in the kagent UI.
+#
+# No healthCheckExprs on purpose: they would block this Kustomization (and
+# its prune) until the prerequisite 1Password item exists.
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app exa-mcp
+  namespace: flux-system
+spec:
+  dependsOn:
+    # kagent: RemoteMCPServer + Agent CRDs and default-model-config.
+    # secretstore: ClusterSecretStore onepassword-connect for the
+    # ExternalSecret. (biggs.dog also depends on agent-sandbox there; not
+    # ported: no agent-sandbox in this cluster and the v1alpha2 Agent line
+    # does not use it.)
+    - name: kagent
+    - name: secretstore
+  targetNamespace: ai-system
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  path: ./clusters/cluster0/kubernetes/apps/ai-system/exa-mcp/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  wait: true
+  interval: 3m
+  retryInterval: 1m
+  timeout: 2m
