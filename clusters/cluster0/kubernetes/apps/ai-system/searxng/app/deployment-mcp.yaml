@@ -19,9 +19,11 @@
 # xcpng-mcp. The uv image runs as root; the container holds no credentials
 # (the SearXNG URL only) and has no Kubernetes API access.
 #
-# First start resolves and installs from PyPI (tens of seconds); the uv
-# cache lives on the /tmp emptyDir, so container restarts within the pod
-# reuse it. Probe initial delays allow for the cold install.
+# First start resolves and installs from PyPI (tens of seconds); uv's
+# writable paths (cache, tool dir, managed-python dir, HOME) all live on the
+# /tmp emptyDir, so container restarts within the pod reuse them and
+# readOnlyRootFilesystem stays on. Probe initial delays allow for the cold
+# install.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -64,10 +66,21 @@ spec:
             - --log-level
             - INFO
           env:
-            # Writable uv cache on the emptyDir below; keeps restarts
-            # within the pod off the network.
+            # All uv writable paths on the emptyDir below: the cache (keeps
+            # restarts within the pod off the network), the tool environment
+            # directory uvx creates at startup, and the managed-python
+            # directory (unused with the image's bundled python, set so a
+            # future uv change cannot hit it). readOnlyRootFilesystem makes
+            # the /root defaults fail with "Read-only file system"
+            # (verified in-cluster, 2027-01-01).
             - name: UV_CACHE_DIR
               value: /tmp/uv-cache
+            - name: UV_TOOL_DIR
+              value: /tmp/uv-tools
+            - name: UV_PYTHON_INSTALL_DIR
+              value: /tmp/uv-python
+            - name: HOME
+              value: /tmp
           ports:
             - name: http
               containerPort: 8000
@@ -104,4 +117,4 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 256Mi
+            sizeLimit: 512Mi
